@@ -64,7 +64,7 @@ public class ReceiptOcrModule: Module {
     }
 
     let fullText = blocks.compactMap { $0["text"] as? String }.joined(separator: "\n")
-    return ["text": fullText, "blocks": blocks]
+    return ["text": fullText, "blocks": blocks, "script": script, "languages": request.recognitionLanguages]
   }
 
   private func resolveImageURL(from uri: String) throws -> URL {

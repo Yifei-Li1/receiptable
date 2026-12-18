@@ -23,6 +23,8 @@ export interface OcrBlock {
 export interface OcrResult {
   text: string;
   blocks: OcrBlock[];
+  /** iOS only: the Vision recognition languages that were actually used, e.g. ["ja-JP", "en-US"]. */
+  languages?: string[];
 }
 
 interface ReceiptOcrNative {

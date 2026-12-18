@@ -11,7 +11,7 @@ export interface ScanResult {
   /** True when OCR found no text at all. */
   noText: boolean;
   /** Raw OCR output and the rows the parser rebuilt from it, for the debug view. */
-  debug: { ocr: OcrResult; rows: { y: number; text: string }[] };
+  debug: { ocr: OcrResult; rows: { y: number; text: string }[]; script: Settings["receiptScript"] };
 }
 
 /** Whether this device's locale writes the day before the month (e.g. 26/11 vs 11/26). */
@@ -42,7 +42,7 @@ export async function scanReceipt(imageUri: string, settings: Settings): Promise
 
   return {
     noText: ocr.blocks.length === 0,
-    debug: { ocr, rows },
+    debug: { ocr, rows, script: settings.receiptScript },
     missing,
     draft: {
       merchant: parsed.merchant,

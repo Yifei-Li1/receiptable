@@ -129,6 +129,12 @@ export default function ScanScreen() {
         ) : (
           <Text style={styles.ok}>Check the details below, then save.</Text>
         )}
+        {stage.debug?.script === "latin" ? (
+          <Text style={styles.langHint}>
+            Read as English. For a Japanese, Chinese or Korean receipt, pick its language under Settings → Receipt
+            language and scan again.
+          </Text>
+        ) : null}
         {stage.debug ? <OcrDebug debug={stage.debug} /> : null}
         <ReceiptForm initial={stage.draft} submitLabel="Save receipt" onSubmit={save} saving={saving} />
       </ScrollView>
@@ -144,5 +150,6 @@ const styles = StyleSheet.create({
   preview: { width: "100%", height: 320, borderRadius: 12 },
   error: { color: colors.danger, backgroundColor: "#FEE2E2", padding: 12, borderRadius: 10, marginBottom: 16 },
   warn: { color: "#92400E", backgroundColor: "#FEF3C7", padding: 12, borderRadius: 10, marginBottom: 16 },
+  langHint: { fontSize: 13, color: colors.muted, marginBottom: 12 },
   ok: { color: colors.primary, backgroundColor: colors.primarySoft, padding: 12, borderRadius: 10, marginBottom: 16 },
 });
