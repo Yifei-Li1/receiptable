@@ -1,4 +1,4 @@
-import { recognizeText, type OcrResult } from "expo-ocr-kit";
+import { recognizeText, type OcrResult } from "../../modules/receipt-ocr";
 import { toISODate } from "./dates";
 import { blocksToLines, groupRows, parseReceipt } from "./receiptParser";
 import type { Settings } from "./settings";
@@ -22,10 +22,14 @@ export function localeIsDayFirst(): boolean {
   return day !== -1 && month !== -1 && day < month;
 }
 
-/** Reads a receipt photo entirely on the device (ML Kit on Android, Apple Vision on iOS). */
+/** Reads a receipt photo entirely on the device (ML Kit on Android, Apple Vision on iOS) in the chosen script. */
 export async function scanReceipt(imageUri: string, settings: Settings): Promise<ScanResult> {
-  const ocr = await recognizeText(imageUri);
-  const parsed = parseReceipt(ocr.blocks, { defaultCurrency: settings.currency, dayFirst: localeIsDayFirst() });
+  const ocr = await recognizeText(imageUri, settings.receiptScript);
+  const parsed = parseReceipt(ocr.blocks, {
+    defaultCurrency: settings.currency,
+    dayFirst: localeIsDayFirst(),
+    script: settings.receiptScript,
+  });
 
   const rows = groupRows(blocksToLines(ocr.blocks)).map((r) => ({ y: Math.round(r.y), text: r.text }));
   if (__DEV__) console.log("[OCR]", JSON.stringify(ocr, null, 2), "\n[ROWS]", JSON.stringify(rows, null, 2));

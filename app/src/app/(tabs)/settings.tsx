@@ -44,6 +44,23 @@ export default function SettingsScreen() {
   return (
     <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
       <Card>
+        <SectionTitle>Receipt language</SectionTitle>
+        <Text style={styles.label}>
+          Picks the text-recognition model. Japanese, Chinese and Korean also read English letters and numbers.
+        </Text>
+        <Segmented
+          value={s.receiptScript}
+          onChange={(receiptScript) => setS({ ...s, receiptScript })}
+          options={[
+            { value: "latin", label: "English" },
+            { value: "japanese", label: "日本語" },
+            { value: "chinese", label: "中文" },
+            { value: "korean", label: "한국어" },
+          ]}
+        />
+      </Card>
+
+      <Card style={styles.gap}>
         <SectionTitle>Reports</SectionTitle>
         <Field
           label="Main currency"

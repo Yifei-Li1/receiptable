@@ -6,7 +6,8 @@ import { CATEGORIES, type Category, type NewReceipt } from "../lib/types";
 import { Button, Chip, Field, SectionTitle } from "./ui";
 import { categoryColors, colors } from "./theme";
 
-const centsToInput = (c: number | null) => (c == null ? "" : (c / 100).toFixed(2));
+/** 1240 → "12.40", 15000 (¥150) → "150": whole amounts are shown without decimals. */
+const centsToInput = (c: number | null) => (c == null ? "" : c % 100 === 0 ? String(c / 100) : (c / 100).toFixed(2));
 
 export function ReceiptForm({
   initial,

@@ -170,3 +170,102 @@ test("guessCategory prefers the merchant name", () => {
   assert.equal(guessCategory("CVS Pharmacy", "milk bread"), "Health");
   assert.equal(guessCategory("Joe's", "coffee latte"), "Dining");
 });
+
+// ------------------------------------------------------------ Japanese / zero-decimal currencies
+
+/** ML Kit-style output with per-line boxes: one block per paragraph, each line with its own box. */
+function mlkitBlock(lines: [string, number, number, number?][]): OcrBlockInput {
+  // [text, x, y, height]
+  const ls = lines.map(([text, x, y, h = 30]) => ({ text, boundingBox: { x, y, width: 200, height: h } }));
+  const top = Math.min(...ls.map((l) => l.boundingBox.y));
+  const bottom = Math.max(...ls.map((l) => l.boundingBox.y + l.boundingBox.height));
+  return { text: ls.map((l) => l.text).join("\n"), boundingBox: { x: 0, y: top, width: 500, height: bottom - top }, lines: ls };
+}
+
+const jaOpts = { defaultCurrency: "USD", dayFirst: false, script: "japanese" as const, today: new Date(2026, 11, 18) };
+
+test("Japanese electronics-shop receipt (like the 千石電商 photo)", () => {
+  const blocks = [
+    mlkitBlock([
+      ["電子部品の専門店", 60, 0, 20],
+      ["千石電商", 40, 30, 60],
+      ["秋葉原2号店", 60, 100],
+      ["東京都千代田区外神田1-8-6", 20, 140],
+      ["TEL 03-3253-4412", 20, 180],
+    ]),
+    mlkitBlock([["2026年10月21日(火) 14:49", 20, 240]]),
+    // Labels and prices come back as separate columns, each line with its own box.
+    mlkitBlock([
+      ["5:その他商品", 20, 300],
+      ["小 計", 20, 340],
+      ["10%対象", 20, 380],
+      ["合　計", 20, 420],
+      ["(うち消費税等", 20, 460],
+    ]),
+    mlkitBlock([
+      ["¥150", 400, 302],
+      ["¥150", 400, 342],
+      ["¥150", 400, 382],
+      ["¥150", 400, 422],
+      ["¥13)", 400, 462],
+    ]),
+    mlkitBlock([
+      ["点数 1", 20, 520],
+      ["登録番号:T5010001004151", 20, 560],
+    ]),
+  ];
+  const r = parseReceipt(blocks, jaOpts);
+  assert.equal(r.merchant, "千石電商");
+  assert.equal(r.currency, "JPY");
+  assert.equal(r.totalCents, 15000);
+  assert.equal(r.totalFromLabel, true);
+  assert.equal(r.taxCents, 1300);
+  assert.equal(r.date, "2026-10-21");
+  assert.equal(r.category, "Shopping");
+  assert.deepEqual(r.items, [{ name: "その他商品", quantity: 1, priceCents: 15000 }]);
+});
+
+test("Japanese supermarket: full-width digits, half-width katakana, cash and change", () => {
+  const r = parseReceipt(
+    iosBlocks([
+      ["スーパーまるや"],
+      ["2026/12/01"],
+      ["ｷﾞｭｳﾆｭｳ", "¥２３８※"],
+      ["食パン", "158円"],
+      ["小計", "¥396"],
+      ["合計", "¥396"],
+      ["お預り", "¥1,000"],
+      ["お釣り", "¥604"],
+    ]),
+    jaOpts,
+  );
+  assert.equal(r.currency, "JPY");
+  assert.equal(r.totalCents, 39600);
+  assert.equal(r.category, "Groceries");
+  assert.deepEqual(
+    r.items.map((i) => [i.name, i.priceCents]),
+    [["ギュウニュウ", 23800], ["食パン", 15800]],
+  );
+});
+
+test("yen amounts: what counts as a price", () => {
+  assert.deepEqual(findAmounts("合計 ¥1,234", true), [123400]);
+  assert.deepEqual(findAmounts("食パン 158円", true), [15800]);
+  assert.deepEqual(findAmounts("牛乳 238※", true), [23800]); // bare number ending the row
+  assert.deepEqual(findAmounts("TEL 03-3253-4412", true), []);
+  assert.deepEqual(findAmounts("14:49", true), []);
+  assert.deepEqual(findAmounts("10%対象", true), []);
+  assert.deepEqual(findAmounts("2026年10月21日", true), []);
+  assert.deepEqual(findAmounts("合計 ¥150", false), []); // integers ignored for cents currencies
+});
+
+test("currency: ¥ is yen for Japanese receipts and yuan for Chinese ones", () => {
+  assert.equal(findCurrency("合計 ¥150", "USD", "japanese"), "JPY");
+  assert.equal(findCurrency("合计 ¥20.50", "USD", "chinese"), "CNY");
+  assert.equal(findCurrency("1,000円", "USD"), "JPY");
+  assert.equal(findCurrency("no symbol", "USD", "japanese"), "JPY");
+});
+
+test("Reiwa era dates", () => {
+  assert.equal(findDate("令和8年10月21日", false, new Date(2026, 11, 18)), "2026-10-21");
+});

@@ -3,16 +3,18 @@ import { Pressable, Share, StyleSheet, Text, View } from "react-native";
 import type { ScanResult } from "../lib/scan";
 import { colors } from "./theme";
 
+const box = (b: { x: number; y: number; width: number; height: number }) =>
+  `@${Math.round(b.x)},${Math.round(b.y)} ${Math.round(b.width)}×${Math.round(b.height)}`;
+
 /** Collapsible view of what the OCR returned, to diagnose receipts that parse badly. */
 export function OcrDebug({ debug }: { debug: ScanResult["debug"] }) {
   const [open, setOpen] = useState(false);
   const { ocr, rows } = debug;
   const report = [
-    `BLOCKS (${ocr.blocks.length}) — text @ x,y w×h`,
-    ...ocr.blocks.map((b, i) => {
-      const { x, y, width, height } = b.boundingBox;
-      return `#${i} @ ${Math.round(x)},${Math.round(y)} ${Math.round(width)}×${Math.round(height)}\n${b.text}`;
-    }),
+    `BLOCKS (${ocr.blocks.length}) → LINES — text @ x,y w×h`,
+    ...ocr.blocks.map((b, i) =>
+      [`#${i} ${box(b.boundingBox)}`, ...b.lines.map((l) => `   ${box(l.boundingBox)}  ${l.text}`)].join("\n"),
+    ),
     "",
     `ROWS AS PARSED (${rows.length}) — y: text`,
     ...rows.map((r) => `${r.y}: ${r.text}`),

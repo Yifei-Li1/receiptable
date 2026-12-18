@@ -1,0 +1,8 @@
+{
+  "name": "receipt-ocr",
+  "version": "1.0.0",
+  "description": "On-device text recognition for receipts: ML Kit on Android, Apple Vision on iOS, with Japanese/Chinese/Korean support",
+  "main": "index.ts",
+  "license": "MIT",
+  "private": true
+}
