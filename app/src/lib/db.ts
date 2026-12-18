@@ -2,16 +2,21 @@ import type { SQLiteDatabase } from "expo-sqlite";
 import { CATEGORIES, type Category, type LineItem, type NewReceipt, type Receipt } from "./types";
 
 export const DB_NAME = "receiptable.db";
+
+// Every query uses expo-sqlite's synchronous API. In SDK 58 on iOS, the async methods
+// (runAsync, getAllAsync, …) can build their JavaScript results off the JavaScript thread,
+// which crashes Hermes. The sync methods run on the JavaScript thread, and our queries are
+// small, so this costs nothing noticeable. The functions stay async so callers don't change.
 const SCHEMA_VERSION = 1;
 
 export async function migrate(db: SQLiteDatabase): Promise<void> {
-  await db.execAsync("PRAGMA journal_mode = WAL;");
-  const row = await db.getFirstAsync<{ user_version: number }>("PRAGMA user_version");
+  db.execSync("PRAGMA journal_mode = WAL;");
+  const row = db.getFirstSync<{ user_version: number }>("PRAGMA user_version");
   const version = row?.user_version ?? 0;
   if (version >= SCHEMA_VERSION) return;
 
   if (version < 1) {
-    await db.execAsync(`
+    db.execSync(`
       CREATE TABLE IF NOT EXISTS receipts (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         merchant TEXT NOT NULL,
@@ -30,7 +35,7 @@ export async function migrate(db: SQLiteDatabase): Promise<void> {
       CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     `);
   }
-  await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
+  db.execSync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
 }
 
 interface Row {
@@ -90,17 +95,17 @@ export async function listReceipts(
     sql += " LIMIT ?";
     params.push(opts.limit);
   }
-  const rows = await db.getAllAsync<Row>(sql, params);
+  const rows = db.getAllSync<Row>(sql, params);
   return rows.map(fromRow);
 }
 
 export async function getReceipt(db: SQLiteDatabase, id: number): Promise<Receipt | null> {
-  const row = await db.getFirstAsync<Row>("SELECT * FROM receipts WHERE id = ?", id);
+  const row = db.getFirstSync<Row>("SELECT * FROM receipts WHERE id = ?", id);
   return row ? fromRow(row) : null;
 }
 
 export async function insertReceipt(db: SQLiteDatabase, r: NewReceipt): Promise<number> {
-  const res = await db.runAsync(
+  const res = db.runSync(
     `INSERT INTO receipts (merchant, date, currency, total_cents, tax_cents, tip_cents, category, items_json, image_uri, note)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     r.merchant,
@@ -118,7 +123,7 @@ export async function insertReceipt(db: SQLiteDatabase, r: NewReceipt): Promise<
 }
 
 export async function updateReceipt(db: SQLiteDatabase, id: number, r: NewReceipt): Promise<void> {
-  await db.runAsync(
+  db.runSync(
     `UPDATE receipts SET merchant = ?, date = ?, currency = ?, total_cents = ?, tax_cents = ?, tip_cents = ?,
        category = ?, items_json = ?, image_uri = ?, note = ? WHERE id = ?`,
     r.merchant,
@@ -136,16 +141,16 @@ export async function updateReceipt(db: SQLiteDatabase, id: number, r: NewReceip
 }
 
 export async function deleteReceipt(db: SQLiteDatabase, id: number): Promise<void> {
-  await db.runAsync("DELETE FROM receipts WHERE id = ?", id);
+  db.runSync("DELETE FROM receipts WHERE id = ?", id);
 }
 
 export async function getSetting(db: SQLiteDatabase, key: string): Promise<string | null> {
-  const row = await db.getFirstAsync<{ value: string }>("SELECT value FROM settings WHERE key = ?", key);
+  const row = db.getFirstSync<{ value: string }>("SELECT value FROM settings WHERE key = ?", key);
   return row?.value ?? null;
 }
 
 export async function setSetting(db: SQLiteDatabase, key: string, value: string): Promise<void> {
-  await db.runAsync(
+  db.runSync(
     "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
     key,
     value,
