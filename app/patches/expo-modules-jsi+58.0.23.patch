@@ -1,0 +1,41 @@
+diff --git a/node_modules/expo-modules-jsi/apple/Sources/ExpoModulesJSI/Runtime/Values/JavaScriptFunction.swift b/node_modules/expo-modules-jsi/apple/Sources/ExpoModulesJSI/Runtime/Values/JavaScriptFunction.swift
+index 679a342..c0cdf2b 100644
+--- a/node_modules/expo-modules-jsi/apple/Sources/ExpoModulesJSI/Runtime/Values/JavaScriptFunction.swift
++++ b/node_modules/expo-modules-jsi/apple/Sources/ExpoModulesJSI/Runtime/Values/JavaScriptFunction.swift
+@@ -187,14 +187,17 @@ public struct JavaScriptFunction: JavaScriptType, ~Copyable {
+       defer {
+         expo.destroyValues(arguments, argumentCount + 1)
+       }
++      // Wrapped so Swift 6.2 doesn't report "sending '...' risks causing data races".
++      let sendableArguments = UncheckedSendable(arguments)
++      let sendableResult = UncheckedSendable(result)
+       try JavaScriptActor.assumeIsolated {
+-        try emplacing(JavaScriptValuesBuffer(runtime, start: arguments, count: argumentCount), runtime)
++        try emplacing(JavaScriptValuesBuffer(runtime, start: sendableArguments.value, count: argumentCount), runtime)
+       }
+       try throwCppErrorUnlessSucceeded(
+         expo.callFunctionInto(runtime.pointee, pointee, arguments, argumentCount, result)
+       )
+       try JavaScriptActor.assumeIsolated {
+-        try withResult(JavaScriptUnownedValue(runtime.pointee, result), runtime)
++        try withResult(JavaScriptUnownedValue(runtime.pointee, sendableResult.value), runtime)
+       }
+     }
+   }
+diff --git a/node_modules/expo-modules-jsi/apple/Sources/ExpoModulesJSI/Runtime/Values/JavaScriptObject.swift b/node_modules/expo-modules-jsi/apple/Sources/ExpoModulesJSI/Runtime/Values/JavaScriptObject.swift
+index de76b97..f7cd946 100644
+--- a/node_modules/expo-modules-jsi/apple/Sources/ExpoModulesJSI/Runtime/Values/JavaScriptObject.swift
++++ b/node_modules/expo-modules-jsi/apple/Sources/ExpoModulesJSI/Runtime/Values/JavaScriptObject.swift
+@@ -941,9 +941,11 @@ private func withEncodedValue(
+     }
+     // The runtime can't be deallocated during a call on its JavaScript thread, so it's borrowed without
+     // a retain.
++    // Wrapped so Swift 6.2 doesn't report "sending 'slot' risks causing data races".
++    let sendableSlot = UncheckedSendable(slot)
+     try runtime._withUnsafeGuaranteedRef { runtime in
+       try JavaScriptActor.assumeIsolated {
+-        try encode(JavaScriptValue.Slot(slot), runtime)
++        try encode(JavaScriptValue.Slot(sendableSlot.value), runtime)
+       }
+     }
+     body(slot.pointee)
